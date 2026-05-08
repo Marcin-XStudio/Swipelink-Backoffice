@@ -1,17 +1,20 @@
 # Schema & Database Patterns
 
+## We are a consumer
+
+The Postgres database is owned by another app (the same one the Forest agent points at). **This app never writes Prisma migrations** and never modifies the schema. When upstream evolves, run `pnpm db:pull` to re-introspect into `src/prisma/schema.prisma`, then `pnpm generate` rebuilds the Prisma client.
+
+- `src/prisma/schema.prisma` is overwritten by `db:pull`. Do not hand-edit it; any local edits will be lost on the next pull.
+- We use the live DB directly. There is no local Postgres or Supabase stack to manage.
+
 ## Core Principle: snake_case Everywhere
 
-All identifiers that touch the database use `snake_case` — field names, column names, table names, Zod schema keys, domain types, and component props that carry DB data. There is no mapping layer; what you write in the schema is exactly what exists in the database.
-
-## Consistency Through the Stack
-
-The snake_case field name flows unchanged from DB to UI:
+The DB uses `snake_case` (with TitleCase model names — `Candidate_to_offer`, `Resume_missing_informations`, …). Match it through every layer:
 
 | Layer | Example |
 |---|---|
 | DB column | `first_name` |
-| Schema field | `first_name` |
+| Prisma model field | `first_name` |
 | Query select/return | `select: { first_name: true }` |
 | Domain type | `type User = { first_name: string \| null }` |
 | Zod schema | `z.object({ first_name: z.string() })` |
@@ -20,11 +23,6 @@ The snake_case field name flows unchanged from DB to UI:
 
 No mapping, no conversion. One name, one shape, everywhere.
 
-## Enums
-
-- Enum type names: PascalCase (`ProjectStatus`, `MemberRole`).
-- Enum values: UPPER_SNAKE_CASE (`ACTIVE`, `ARCHIVED`, `OWNER`).
-
 ## Action Schemas (Zod)
 
 Zod schemas for server actions are placed in `_schemas/*.schema.ts`. Each file exports the schema and its inferred type:
@@ -32,53 +30,63 @@ Zod schemas for server actions are placed in `_schemas/*.schema.ts`. Each file e
 ```ts
 import { z } from "zod";
 
-export const upsertItemSchema = z.object({
-  itemId: z.string().uuid().optional(), // present when editing existing
-  parentId: z.string().uuid(),
-  name: z.string().min(1),
-  count: z.number().int().min(0),
+export const updateOperationalStatusSchema = z.object({
+  smartlinkId: z.string().uuid(),
+  newStatus: z.enum([
+    "EN_ATTENTE",
+    "A_RAPPELER",
+    "REPONDEUR_1",
+    "REPONDEUR_2",
+    "SMS_ENVOYE_1",
+    "SMS_ENVOYE_2",
+    "EN_ATTENTE_DU_CV",
+  ]),
 });
-export type UpsertItemValues = z.infer<typeof upsertItemSchema>;
+export type UpdateOperationalStatusValues = z.infer<typeof updateOperationalStatusSchema>;
 ```
 
 Notes:
 - All ID fields are `.string().uuid()` — validated at the boundary.
-- A single route can have multiple schema files when it has multiple actions (e.g., `upsert-item.schema.ts` + `delete-item.schema.ts` in the same `_schemas/` folder).
-- Include all IDs needed by the action for tenant guards and `revalidatePath` (e.g. parent ids), even if they're not directly used in the write query.
-- When `itemId` is provided, the action performs an `update`; when absent, it performs a `create` — the standard upsert-by-optional-id pattern.
+- A single route can have multiple schema files when it has multiple actions.
+- For status enums, **hardcode the literal strings** that match what's in the DB and what the Forest agent reads. Do not invent new values.
 
-## Migrations
+## Soft delete
 
-All schema changes go through Prisma. Never modify tables, columns, indexes, or constraints directly via raw SQL unless for:
-- Privilege/grant statements
-- Data migrations
-- Database-specific features not covered by Prisma
+The upstream schema does not consistently use a soft-delete column. Always check the model in `schema.prisma` before writing a delete: some tables hard-delete, others have `deleted_at DateTime?`. When porting an action, follow whatever the Forest version did — don't introduce a new convention.
 
-### Soft delete pattern
+## Aggregations
 
-For entities where the user needs to "remove" a row without losing history, use soft delete:
+Forest's `dataSource.getCollection(...).aggregate(...)` calls map to Prisma in two ways:
 
-- Add a nullable `deleted_at DateTime?` column on the model.
-- Add `@@index([tenant_scope_id, deleted_at])` so the default "visible rows" query stays indexed.
-- **Every** `find*` on the model must include `deleted_at: null` in its `where` — including relation filters used from other queries. Missing a site silently leaks deleted rows into the UI.
-- Delete actions: `prisma.<model>.update({ data: { deleted_at: new Date() } })` — never `.delete()`.
-- Mutations (edit, duplicate, re-delete) must pre-check `deleted_at: null` via `findFirst` before proceeding, otherwise a client with a stale cached id could mutate a deleted row.
+1. **Single counter, single condition** — `prisma.candidate_to_offer_smartlink.count({ where: { offer_id: ..., operational_status: { not: "EN_ATTENTE" } } })`.
 
-### Handcrafted migrations for non-trivial drops
+2. **Multiple counters at once over a list of IDs** — write a raw SQL query with `COUNT(*) FILTER (WHERE ...)` grouped by the parent ID. Forest's "four pipeline counters per Offer" pattern is the canonical case; doing it as four separate Prisma calls per-row is N+1 and visibly slow on a list of hundreds of offers.
 
-`pnpm migrate` is non-interactive and will refuse to drop a NOT NULL column that still has data. When this happens, write the migration SQL by hand in `src/prisma/migrations/<timestamp>_<slug>/migration.sql` and apply with `pnpm migrate:deploy`. Patterns:
+```ts
+const rows = await prisma.$queryRaw<
+  { offer_id: string; contacts: bigint; in_pipe: bigint; to_process: bigint }[]
+>`
+  SELECT
+    offer_id,
+    COUNT(*) FILTER (WHERE operational_status <> 'EN_ATTENTE') AS contacts,
+    COUNT(*) FILTER (WHERE smartlink_status IN ('PENDING','IN_PROGRESS')) AS in_pipe,
+    COUNT(*) FILTER (WHERE operational_status = 'A_RAPPELER' AND smartlink_status IN ('PENDING','IN_PROGRESS')) AS to_process
+  FROM "Candidate_to_offer_smartlink"
+  WHERE offer_id = ANY(${offerIds}::uuid[])
+  GROUP BY offer_id
+`;
+```
 
-- When adding a new NOT NULL column to a populated table, add it with a temporary `DEFAULT`, then `ALTER COLUMN … DROP DEFAULT` in the same migration so new rows still require the value.
-- When dropping an enum, drop every `ALTER TABLE … DROP COLUMN` that references it before `DROP TYPE`.
-- Use `prisma migrate diff --from-config-datasource prisma.config.ts --to-schema` to generate a starting DDL template, then edit.
+`bigint` from PG `COUNT(*)` needs `Number()`-coercion before serializing to the client.
 
-## Domain model
+## Smart-field aliases
 
-> **TBD as features are ported from forestadmin.** Document the model inventory here as it grows: tables/relations, enums, and any non-obvious patterns (renames, drops, computed fields). Keep entries concise — Prisma `schema.prisma` remains the source of truth; this section is the human-readable map.
+Most Forest "smart fields" are alias columns — e.g. `Candidat = first_name + ' ' + last_name`. Express these as either:
+- a Prisma `select` projection in a query helper that returns a derived shape, OR
+- a SQL `SELECT … AS aliased_name` if you're already in raw SQL.
 
-Sections to add as the port progresses:
-- **Tables / models** — name, purpose, key relations, soft-delete status.
-- **Enums** — value lists with one-line semantics.
-- **Computed fields** — fields that are NOT stored on the model and must be derived (point at the helper in `src/lib/`).
-- **Indexes** — non-obvious composite indexes and why they exist.
-- **Cascade rules** — `onDelete: Cascade | Restrict | SetNull` choices and their consequences.
+Pure-JS derivations over already-fetched relations (e.g. `raisons_manquantes` from validation flags) compute in the route handler, not in SQL.
+
+## Cascade rules
+
+The upstream schema sets cascade behavior. Trust it; don't re-implement cascade logic in app code unless porting a Forest action that explicitly does multi-row writes (e.g. the `duplicates` merge action).

@@ -1,75 +1,76 @@
-# Redirection Logic
+# Redirection & Auth Gating
 
-## Current state
+## Two-layer gate
 
-The boilerplate ships with a Supabase auth proxy at `src/proxy.ts` → `src/clients/supabase/middleware.ts`, but **no auth pages or `User` model are wired yet**. Until `/auth/login` exists, the middleware will redirect every request to a 404. Either:
+1. **Proxy** (`src/proxy.ts` → `src/clients/supabase/middleware.ts`) — runs on every non-asset request.
+   - Refreshes the Supabase session.
+   - Unauthenticated visitors hitting anything other than `/auth/*` are redirected to `/auth/login`.
+   - Authenticated visitors hitting `/auth/*` are redirected to `/admin`.
+   - Static assets (`_next/*`, favicon, image extensions) pass through.
+   - The proxy does **not** check the email allowlist — it only knows "is there a session?".
 
-1. Comment out the matcher in `src/proxy.ts` while building the first feature unauthenticated, OR
-2. Port the auth flow first (recommended), then wire features behind it.
+2. **Allowlist** (`src/lib/auth/require-admin.ts`) — called from `src/app/admin/layout.tsx`.
+   - Reads the Supabase user via the SSR cookie client.
+   - If `user.email` is not in `ADMIN_ALLOWLIST_EMAILS` → `redirect("/forbidden")`.
+   - Wrapped in `React.cache()` so the layout + page can both call it without an extra round-trip.
 
-## Middleware (`src/clients/supabase/middleware.ts`)
-
-Called by `src/proxy.ts` on every non-static request.
-
-### Flow
+## Flow
 
 ```
 Request
   │
-  ├─ Static asset? (_next/*, favicon.ico, /api) → pass through
+  ├─ Static asset?  → pass through
   │
   ├─ Unauthenticated?
-  │     ├─ /auth/* → pass through (allow login page)
+  │     ├─ /auth/*      → pass through (login page)
+  │     ├─ /forbidden   → redirected to /auth/login (no session yet)
   │     └─ anything else → redirect to /auth/login
   │
   └─ Authenticated?
-        ├─ /auth/* → redirect to / (can't access auth pages when logged in)
-        └─ anything else → pass through
+        ├─ /auth/*      → redirect to /admin
+        ├─ /admin/*     → admin layout calls requireAdmin()
+        │                 ├─ email in allowlist → render
+        │                 └─ email NOT in allowlist → redirect to /forbidden
+        ├─ /forbidden   → render (always reachable for authenticated users)
+        └─ anything else → pass through (only /admin is gated by the layout)
 ```
 
-## Auth Routes
+## Routes
 
-> **TBD — fill in as auth is ported from forestadmin.** Suggested baseline:
->
-> | Route | Purpose | Auth required |
-> |-------|---------|---------------|
-> | `/auth/login` | Sign in (email/password) | No |
-> | `/auth/callback` | OAuth / magic-link callback | No |
->
-> Decide early whether self-registration is allowed or accounts are seeded by an admin.
+| Route | Auth required | Allowlist required | Notes |
+|---|---|---|---|
+| `/auth/login` | No | — | Email + password form. |
+| `/auth/logout` | (any) | — | POST handler that signs out and redirects to `/auth/login`. |
+| `/forbidden` | Yes (proxy) | No | 403 page for users not on the allowlist. |
+| `/admin` | Yes | Yes | Redirects to `/admin/personal-space`. |
+| `/admin/<workspace>` | Yes | Yes | Layout calls `requireAdmin()`. |
 
-## Login flow (template)
+## Login flow
 
 ```
 1. /auth/login
-2. loginAction: supabase.auth.signInWithPassword()
-3. On success: router.push("/")
+2. loginAction (next-safe-action wrapper around supabase.auth.signInWithPassword)
+3. On success → redirect("/admin")
+4. /admin → redirect("/admin/personal-space")
+5. /admin/personal-space → admin layout calls requireAdmin()
+     ├─ allowlisted → page renders
+     └─ not allowlisted → redirect("/forbidden")
 ```
 
-## Supabase local configuration
+## Adding new admin routes
 
-`supabase/config.toml` must include the app URLs in `additional_redirect_urls`:
+- Create the page at `src/app/admin/<segment>/page.tsx`. The shared `admin/layout.tsx` already runs `requireAdmin()`; no per-page guard needed.
+- Add a sidebar entry in `src/components/ui-custom/admin-sidebar.tsx`.
 
-```toml
-site_url = "http://127.0.0.1:3000"
-additional_redirect_urls = ["http://localhost:3000/**", "http://127.0.0.1:3000/**"]
-```
+## Adding non-admin authenticated routes
 
-## DB trigger: user provisioning
+If you ever need an authenticated route OUTSIDE `/admin/*` (e.g. a public-ish landing page), it lives outside `src/app/admin/` and does **not** get the allowlist check — only the proxy's session refresh applies.
 
-When the auth flow is ported, define a trigger in `supabase/triggers.sql` that creates a `public."User"` row whenever a new `auth.users` row is inserted. Template:
+## Local dev — getting in
 
-```sql
-INSERT INTO public."User" (id, email, created_at, updated_at)
-VALUES (NEW.id::text, NEW.email, NOW(), NOW())
-ON CONFLICT (id) DO NOTHING;
-```
+You need a Supabase auth user whose email is in `ADMIN_ALLOWLIST_EMAILS`. Two options:
 
-If the domain has a tenant model (organization / team / workspace), the trigger should also seed a default tenant + membership row in the same statement so the user lands on a usable empty state.
+1. **Use an existing user.** Sign in with credentials of any account whose email you've added to `ADMIN_ALLOWLIST_EMAILS` in `.env.local`.
+2. **Provision a fresh user.** Use the Supabase dashboard (or the service-role admin API) to create a user, then add that email to `ADMIN_ALLOWLIST_EMAILS`.
 
-> **Local dev:** Triggers are applied automatically by `pnpm supabase:start` and `pnpm migrate` (chained in `package.json`). They are NOT part of Prisma migrations because Prisma's shadow DB cannot see the `auth` schema.
-
-## Adding new routes
-
-- **New app page** (authenticated): No middleware changes needed. The middleware passes through any path that isn't `/auth/*` or `/` for authenticated users.
-- **New auth page** (unauthenticated): Already allowed — middleware passes through all `/auth/*` for unauthenticated users.
+There is no self-registration flow in this app. The Forest agent didn't have one either.

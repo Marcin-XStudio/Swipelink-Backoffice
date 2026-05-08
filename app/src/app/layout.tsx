@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense, type ReactNode } from "react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import "@/app/globals.css";
 import { Toaster } from "sonner";
+import { QueryClientProvider } from "@/components/providers/query-client-provider";
 
 export const metadata: Metadata = {
   title: "Swipelink Backoffice",
@@ -21,10 +21,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased w-full">
-        {children}
+        <QueryClientProvider>{children}</QueryClientProvider>
         <Suspense fallback={null}>
           <Toaster richColors />
-          <SpeedInsights />
         </Suspense>
       </body>
     </html>

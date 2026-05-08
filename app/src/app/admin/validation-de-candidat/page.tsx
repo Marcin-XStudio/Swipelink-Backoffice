@@ -1,0 +1,11 @@
+export default function ValidationDeCandidatPage() {
+  return (
+    <main className="flex flex-1 flex-col gap-4 p-8">
+      <h1 className="typo-h1">Validation de candidat</h1>
+      <p className="text-muted-foreground">
+        Phase 2 fills this in (read-only list of <code>Candidate_to_offer</code>).
+        Phase 3 wires the 5 validation/CV actions.
+      </p>
+    </main>
+  );
+}

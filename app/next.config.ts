@@ -8,7 +8,9 @@ const withBundleAnalyzer = bundleAnalyzer({
 const nextConfig: NextConfig = {
   reactStrictMode: false,
   reactCompiler: true,
-  cacheComponents: true,
+  // cacheComponents disabled: this is an always-authenticated admin tool, every
+  // page reads cookies + live DB. The strict-Suspense rule mostly fights us here.
+  // Re-enable later if we add cacheable public surfaces.
   allowedDevOrigins: ["127.0.0.1", "*.ngrok-free.app", "*.ngrok.app"],
   modularizeImports: {
     "date-fns": {

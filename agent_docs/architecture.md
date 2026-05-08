@@ -97,11 +97,15 @@ Currently declared:
 
 | Var | Scope | Notes |
 |---|---|---|
-| `DATABASE_URL` | server | Postgres URL used by Prisma + Supabase pooler |
-| `SUPABASE_SECRET_KEY` | server | Service-role key, used by `@/clients/supabase/admin` (TBD) |
+| `DATABASE_URL` | server | Postgres URL Prisma uses at runtime (Supabase pooler is fine) |
+| `DIRECT_DATABASE_URL` | server | Direct/session-pooler URL — used by `prisma db pull` only |
+| `SUPABASE_PROJECT_ID` | server | Used to build public storage URLs (`https://<id>.supabase.co/...`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | server | Service-role key, used by `@/clients/supabase/admin` |
+| `RESUMES_BUCKET` | server | Supabase Storage bucket for CV files (default `resumes`) |
+| `ADMIN_ALLOWLIST_EMAILS` | server | Comma-separated; Zod-transformed into `string[]`. Gates `/admin/*` |
 | `NEXT_PUBLIC_SUPABASE_URL` | client | Public Supabase URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | client | Anon key |
-| `NEXT_PUBLIC_APP_URL` | client (optional) | Used for absolute URLs in OAuth callbacks |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | client | Anon key |
+| `NEXT_PUBLIC_APP_URL` | client (optional) | Used for absolute URLs |
 | `VERCEL_URL` | server (optional) | Auto-set in Vercel deployments |
 
 ## Safe Actions
@@ -111,18 +115,17 @@ Base client in `src/lib/safe-actions/safe-actions.ts`:
 - `ActionError` class — `new ActionError("internal message", "user-facing message")`
 - Metadata schema requires `{ actionName: string }`
 
-> **TBD:** wire an `authenticatedAction` builder under `src/lib/safe-actions/authenticated-actions/` once the auth pattern is ported from forestadmin (resolves the user from the Supabase session and injects `userId` / org context into the action).
+For actions running inside `/admin/*`, the `requireAdmin()` helper (`src/lib/auth/require-admin.ts`) resolves the session inside the leaf action when the user id is needed. There is no per-tenant context to inject because the app is single-tenant (one allowlist of trusted operators).
 
 ## Clients
 
 | Client | Path | Use |
 |--------|------|-----|
 | Prisma singleton | `src/clients/prisma/prisma.ts` | Server-side DB queries (default export) |
-| Supabase server | `src/clients/supabase/server.ts` | Server components, page-level auth (default export) |
-| Supabase browser | `src/clients/supabase/client.ts` | Client components: OAuth, session exchange (default export) |
-| Supabase middleware | `src/clients/supabase/middleware.ts` | Proxy/middleware session refresh |
-
-> Add `src/clients/supabase/admin.ts` (service-role client) when admin operations like `createUser` / `generateLink` are needed.
+| Supabase server (anon) | `src/clients/supabase/server.ts` | Server components, page-level session reads (default export) |
+| Supabase browser (anon) | `src/clients/supabase/client.ts` | Client components: OAuth, session exchange (default export) |
+| Supabase middleware (anon) | `src/clients/supabase/middleware.ts` | Proxy/middleware session refresh |
+| Supabase admin (service-role) | `src/clients/supabase/admin.ts` | Server-only. Storage uploads (CVs) + SMS-queue inserts (`Message`/`Conversation`). Never import from a client component. |
 
 ## Next.js 16 / Turbopack Caveats
 
@@ -158,9 +161,9 @@ export const myAction = action
 
 ## Auth
 
-- **User ID invariant:** The Prisma `User.id` is the same UUID as the Supabase `auth.users.id`. A database trigger (in `supabase/triggers.sql`) creates a `public.User` row with the same ID when a user signs up via Supabase Auth. All application code uses the Supabase auth user ID directly for Prisma lookups — there is no ID translation layer.
-
-> **TBD:** add the `User` model + signup trigger SQL once the auth flow is ported.
+- Two-layer gate: proxy refreshes the session and bounces unauthenticated visitors to `/auth/login`; the `admin/layout.tsx` calls `requireAdmin()` to enforce the email allowlist.
+- **No `public.User` mirror.** Auth users live in Supabase `auth.users`; there is no `User` table in the public schema we maintain. The Forest agent has its own `User` table (created by the upstream Swipelink app, not us); query it via Prisma for joins, but never `INSERT` / `UPDATE` from this app — we are a consumer.
+- See `agent_docs/redirection-logic.md` for the full flow.
 
 ## Route Groups & Shared Layouts
 

@@ -5,11 +5,11 @@ export async function proxy(request: NextRequest) {
   return updateSession(request);
 }
 
-// Matcher is empty by default so the boilerplate runs without Supabase env
-// values configured. Once auth is wired (login page + db trigger), restore
-// the matcher to:
-//   ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"]
-// See agent_docs/redirection-logic.md.
+// Refresh the Supabase session on every non-asset request and gate access
+// to authenticated areas. The email-allowlist check happens one layer up,
+// inside `app/admin/layout.tsx` via `requireAdmin()`.
 export const config = {
-  matcher: [],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+  ],
 };

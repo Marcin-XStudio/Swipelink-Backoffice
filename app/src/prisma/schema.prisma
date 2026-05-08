@@ -1,9 +1,3 @@
-// Swipelink Backoffice — Prisma schema
-//
-// Models will be added incrementally as features are ported from
-// the forestadmin backoffice. Keep this file as the single source
-// of truth for the database; never edit generated client files.
-
 generator client {
   provider = "prisma-client-js"
   output   = "./generated/prisma/client"
@@ -11,4 +5,1355 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+model Ats_tool {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()"))
+  name                     String
+  connection_type          Connection_type_enum
+  base_url                 String
+  description              String?
+  updated_at               DateTime                   @default(now())
+  created_at               DateTime                   @default(now())
+  applications_path        String?
+  offers_path              String?
+  provider                 Ats_provider_enum          @unique
+  Ats_tool_to_organization Ats_tool_to_organization[]
+}
+
+model Ats_tool_to_organization {
+  id                                String                              @id @default(dbgenerated("gen_random_uuid()"))
+  ats_tool_id                       String
+  organization_id                   String
+  api_key                           String
+  is_active                         Boolean                             @default(true)
+  updated_at                        DateTime                            @default(now())
+  created_at                        DateTime                            @default(now())
+  offer_filter_ids                  String[]                            @default([])
+  Ats_tool                          Ats_tool                            @relation(fields: [ats_tool_id], references: [id])
+  Organization                      Organization                        @relation(fields: [organization_id], references: [id])
+  Ats_tool_to_organization_to_offer Ats_tool_to_organization_to_offer[]
+
+  @@unique([ats_tool_id, organization_id])
+  @@index([ats_tool_id])
+  @@index([organization_id])
+}
+
+model Ats_tool_to_organization_to_offer {
+  id                          String                   @id @default(dbgenerated("gen_random_uuid()"))
+  ats_tool_to_organization_id String
+  offer_id                    String
+  external_reference          String
+  updated_at                  DateTime                 @default(now())
+  created_at                  DateTime                 @default(now())
+  Ats_tool_to_organization    Ats_tool_to_organization @relation(fields: [ats_tool_to_organization_id], references: [id])
+  Offer                       Offer                    @relation(fields: [offer_id], references: [id])
+
+  @@unique([ats_tool_to_organization_id, offer_id])
+  @@index([ats_tool_to_organization_id])
+  @@index([offer_id])
+}
+
+model Candidate {
+  id                                                                String                           @id @default(dbgenerated("gen_random_uuid()"))
+  user_id                                                           String                           @unique
+  profile_picture                                                   String?
+  birth_date                                                        DateTime?
+  phone_number                                                      String?                          @unique
+  contact_email                                                     String?
+  cgu_accepted_at                                                   DateTime?
+  updated_at                                                        DateTime                         @default(now())
+  created_at                                                        DateTime                         @default(now())
+  google_maps_id                                                    String?
+  gender                                                            Gender?
+  latitude                                                          Float?
+  longitude                                                         Float?
+  main_resume_id                                                    String?                          @unique
+  resume                                                            String?
+  last_update_for_scoring                                           DateTime?
+  data_storage_consent                                              DateTime?
+  opt_out                                                           Boolean                          @default(false)
+  address                                                           String?
+  Candidate_to_resume_Candidate_main_resume_idToCandidate_to_resume Candidate_to_resume?             @relation("Candidate_main_resume_idToCandidate_to_resume", fields: [main_resume_id], references: [id], onDelete: Restrict)
+  User                                                              User                             @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+  Candidate_to_mobility                                             Candidate_to_mobility[]
+  Candidate_to_offer                                                Candidate_to_offer[]
+  Candidate_to_offer_match                                          Candidate_to_offer_match[]
+  Candidate_to_offer_smartlink                                      Candidate_to_offer_smartlink[]
+  Candidate_to_resume_Candidate_to_resume_candidate_idToCandidate   Candidate_to_resume[]            @relation("Candidate_to_resume_candidate_idToCandidate")
+  Candidate_to_resume_duplicates                                    Candidate_to_resume_duplicates[]
+  Candidate_to_skill                                                Candidate_to_skill[]
+  Conversation                                                      Conversation[]
+  Experience                                                        Experience[]
+  Like                                                              Like[]
+  Missed_call_notice                                                Missed_call_notice[]
+  Search_preference                                                 Search_preference?
+  Training                                                          Training[]
+  Weekly_availability                                               Weekly_availability[]
+
+  @@index([user_id])
+}
+
+model Candidate_to_mobility {
+  id           String    @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id String
+  mobility_id  String
+  updated_at   DateTime  @default(now())
+  created_at   DateTime  @default(now())
+  Candidate    Candidate @relation(fields: [candidate_id], references: [id])
+  Mobility     Mobility  @relation(fields: [mobility_id], references: [id])
+
+  @@unique([candidate_id, mobility_id])
+  @@index([candidate_id])
+  @@index([mobility_id])
+}
+
+model Candidate_to_offer {
+  id                                  String                                @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id                        String
+  offer_id                            String
+  is_liked                            Boolean
+  source                              Candidate_source
+  beginning_date                      DateTime?
+  expected_salary                     Int?
+  compatibility_rate                  Float?
+  progress_status                     Progress_status?
+  updated_at                          DateTime                              @default(now())
+  created_at                          DateTime                              @default(now())
+  recruiter_comment                   String?
+  recruited_at                        DateTime?
+  swipelink_validation                Swipelink_validation                  @default(PENDING)
+  origin                              Candidate_origin?
+  Candidate                           Candidate                             @relation(fields: [candidate_id], references: [id])
+  Offer                               Offer                                 @relation(fields: [offer_id], references: [id])
+  Candidate_to_offer_to_contract_type Candidate_to_offer_to_contract_type[]
+  Experience                          Experience[]
+  Training                            Training[]
+  Weekly_availability                 Weekly_availability[]
+
+  @@unique([candidate_id, offer_id])
+  @@index([candidate_id])
+  @@index([offer_id])
+  @@index([recruited_at])
+}
+
+model Candidate_to_offer_match {
+  id           String      @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id String
+  offer_id     String
+  match_level  Match_level
+  distance     Float?
+  created_at   DateTime    @default(now())
+  updated_at   DateTime    @default(now())
+  Candidate    Candidate   @relation(fields: [candidate_id], references: [id])
+  Offer        Offer       @relation(fields: [offer_id], references: [id])
+
+  @@unique([candidate_id, offer_id])
+  @@index([candidate_id])
+  @@index([offer_id])
+}
+
+model Candidate_to_offer_smartlink {
+  id                                  String             @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id                        String
+  offer_id                            String
+  smartlink_status                    Smartlink_status   @default(PENDING)
+  created_at                          DateTime           @default(now())
+  updated_at                          DateTime           @default(now())
+  offer_version                       Int
+  operational_status                  Operational_status @default(EN_ATTENTE)
+  operational_status_last_modified_at DateTime           @default(now())
+  Candidate                           Candidate          @relation(fields: [candidate_id], references: [id])
+  Offer                               Offer              @relation(fields: [offer_id], references: [id])
+
+  @@unique([candidate_id, offer_id])
+  @@index([candidate_id])
+  @@index([offer_id])
+}
+
+model Candidate_to_offer_to_contract_type {
+  id                    String             @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_to_offer_id String
+  contract_type_id      String
+  updated_at            DateTime           @default(now())
+  created_at            DateTime           @default(now())
+  Candidate_to_offer    Candidate_to_offer @relation(fields: [candidate_to_offer_id], references: [id])
+  Contract_type         Contract_type      @relation(fields: [contract_type_id], references: [id])
+
+  @@index([candidate_to_offer_id])
+  @@index([contract_type_id])
+}
+
+model Candidate_to_resume {
+  id                                                      String     @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id                                            String
+  resume_id                                               String
+  updated_at                                              DateTime   @default(now())
+  created_at                                              DateTime   @default(now())
+  Candidate_Candidate_main_resume_idToCandidate_to_resume Candidate? @relation("Candidate_main_resume_idToCandidate_to_resume")
+  Candidate_Candidate_to_resume_candidate_idToCandidate   Candidate  @relation("Candidate_to_resume_candidate_idToCandidate", fields: [candidate_id], references: [id])
+  Resume                                                  Resume     @relation(fields: [resume_id], references: [id])
+}
+
+model Candidate_to_resume_duplicates {
+  id           String    @id @default(dbgenerated("gen_random_uuid()"))
+  resume_id    String
+  candidate_id String
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @default(now())
+  Candidate    Candidate @relation(fields: [candidate_id], references: [id])
+  Resume       Resume    @relation(fields: [resume_id], references: [id])
+}
+
+model Candidate_to_skill {
+  id           String    @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id String
+  skill_id     String
+  updated_at   DateTime  @default(now())
+  created_at   DateTime  @default(now())
+  Candidate    Candidate @relation(fields: [candidate_id], references: [id])
+  Skill        Skill     @relation(fields: [skill_id], references: [id])
+
+  @@unique([candidate_id, skill_id])
+  @@index([candidate_id])
+  @@index([skill_id])
+}
+
+model Collaborator_to_offer {
+  id           String       @id @default(dbgenerated("gen_random_uuid()"))
+  collaborator Collaborator
+  offer_id     String
+  updated_at   DateTime     @default(now())
+  created_at   DateTime     @default(now())
+  Offer        Offer        @relation(fields: [offer_id], references: [id])
+
+  @@index([offer_id])
+}
+
+model Company {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()"))
+  name                    String                    @unique
+  created_at              DateTime                  @default(now())
+  updated_at              DateTime                  @default(now())
+  embeddings              Unsupported("vector")?
+  Company_to_job_category Company_to_job_category[]
+}
+
+model Company_to_job_category {
+  id              String       @id @default(dbgenerated("gen_random_uuid()"))
+  company_id      String
+  job_category_id String
+  created_at      DateTime     @default(now())
+  updated_at      DateTime     @default(now())
+  Company         Company      @relation(fields: [company_id], references: [id])
+  Job_category    Job_category @relation(fields: [job_category_id], references: [id])
+
+  @@unique([company_id, job_category_id])
+  @@index([company_id])
+  @@index([job_category_id])
+}
+
+model Contract_type {
+  id                                    String                                  @id @default(dbgenerated("gen_random_uuid()"))
+  title                                 String
+  description                           String?
+  updated_at                            DateTime                                @default(now())
+  created_at                            DateTime                                @default(now())
+  is_fixed_term                         Boolean                                 @default(false)
+  Candidate_to_offer_to_contract_type   Candidate_to_offer_to_contract_type[]
+  Experience                            Experience[]
+  External_application_to_contract_type External_application_to_contract_type[]
+  Offer                                 Offer[]
+  Search_preference_to_contract_type    Search_preference_to_contract_type[]
+}
+
+model Conversation {
+  id           String    @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id String
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @default(now())
+  Candidate    Candidate @relation(fields: [candidate_id], references: [id])
+  Message      Message[]
+
+  @@index([candidate_id])
+}
+
+model Education_level {
+  id            String          @id @default(dbgenerated("gen_random_uuid()"))
+  title         String          @unique
+  description   String?
+  updated_at    DateTime        @default(now())
+  created_at    DateTime        @default(now())
+  level         Int
+  Offer         Offer[]
+  Training_type Training_type[]
+}
+
+model Experience {
+  id                    String              @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id          String?
+  description           String?
+  company_name          String?
+  order                 Int?
+  start_date            DateTime
+  end_date              DateTime
+  updated_at            DateTime            @default(now())
+  created_at            DateTime            @default(now())
+  contract_type_id      String?
+  location              String?
+  job_id                String?
+  candidate_to_offer_id String?
+  resume_id             String?
+  Candidate             Candidate?          @relation(fields: [candidate_id], references: [id], onDelete: Restrict)
+  Candidate_to_offer    Candidate_to_offer? @relation(fields: [candidate_to_offer_id], references: [id], onDelete: Restrict)
+  Contract_type         Contract_type?      @relation(fields: [contract_type_id], references: [id], onDelete: Restrict)
+  Job                   Job?                @relation(fields: [job_id], references: [id], onDelete: Restrict)
+  Resume                Resume?             @relation(fields: [resume_id], references: [id], onDelete: Restrict)
+
+  @@index([candidate_id])
+  @@index([candidate_to_offer_id])
+  @@index([job_id])
+  @@index([resume_id])
+}
+
+model Experience_level_equivalence {
+  id          String   @id @default(dbgenerated("gen_random_uuid()"))
+  from_level  Int
+  to_level    Int
+  factor      Float
+  description String?
+  updated_at  DateTime @default(now())
+  created_at  DateTime @default(now())
+}
+
+model Experience_match_threshold {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()"))
+  order              Int
+  year_min           Int
+  year_max           Int?
+  importance_level   Importance_level
+  weak_threshold     Float
+  moderate_threshold Float
+  match_threshold    Float
+  description        String?
+  updated_at         DateTime         @default(now())
+  created_at         DateTime         @default(now())
+}
+
+model Experience_overqualification_rule {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()"))
+  offer_job_level       Int
+  experience_job_levels Int[]
+  percentage_allowed    Float
+  description           String?
+  updated_at            DateTime @default(now())
+  created_at            DateTime @default(now())
+}
+
+model Experience_training_match_matrix {
+  id               String           @id @default(dbgenerated("gen_random_uuid()"))
+  experience_level Experience_level
+  training_level   Training_level
+  match_level      Match_level
+  description      String?
+  updated_at       DateTime         @default(now())
+  created_at       DateTime         @default(now())
+}
+
+model External_application {
+  id                                    String                                  @id @default(dbgenerated("gen_random_uuid()"))
+  offer_id                              String
+  birth_date                            DateTime?
+  phone_number                          String
+  contact_email                         String
+  beginning_date                        DateTime
+  compatibility_rate                    Float?
+  progress_status                       Progress_status?
+  created_at                            DateTime                                @default(now())
+  status                                Status_enum                             @default(pending)
+  updated_at                            DateTime                                @default(now())
+  first_name                            String
+  last_name                             String
+  resume                                String
+  smartlinked                           Boolean                                 @default(false)
+  expected_salary                       Int                                     @default(0)
+  Offer                                 Offer                                   @relation(fields: [offer_id], references: [id])
+  External_application_availability     External_application_availability[]
+  External_application_experience       External_application_experience[]
+  External_application_to_contract_type External_application_to_contract_type[]
+  External_application_to_mobility      External_application_to_mobility[]
+  External_application_training         External_application_training[]
+
+  @@index([offer_id])
+}
+
+model External_application_availability {
+  id                      String               @id @default(dbgenerated("gen_random_uuid()"))
+  external_application_id String
+  day_of_week             Int
+  is_active               Boolean
+  frequency               Frequencies?
+  early_morning           Boolean
+  morning                 Boolean
+  afternoon               Boolean
+  evening                 Boolean
+  updated_at              DateTime             @default(now())
+  created_at              DateTime             @default(now())
+  External_application    External_application @relation(fields: [external_application_id], references: [id])
+
+  @@index([external_application_id])
+}
+
+model External_application_experience {
+  id                      String               @id @default(dbgenerated("gen_random_uuid()"))
+  external_application_id String
+  job_id                  String
+  start_date              DateTime
+  end_date                DateTime
+  updated_at              DateTime             @default(now())
+  created_at              DateTime             @default(now())
+  External_application    External_application @relation(fields: [external_application_id], references: [id])
+  Job                     Job                  @relation(fields: [job_id], references: [id])
+
+  @@index([external_application_id])
+}
+
+model External_application_to_contract_type {
+  id                      String               @id @default(dbgenerated("gen_random_uuid()"))
+  external_application_id String
+  contract_type_id        String
+  updated_at              DateTime             @default(now())
+  created_at              DateTime             @default(now())
+  Contract_type           Contract_type        @relation(fields: [contract_type_id], references: [id])
+  External_application    External_application @relation(fields: [external_application_id], references: [id])
+
+  @@index([external_application_id])
+}
+
+model External_application_to_mobility {
+  id                      String               @id @default(dbgenerated("gen_random_uuid()"))
+  external_application_id String
+  mobility_id             String
+  updated_at              DateTime             @default(now())
+  created_at              DateTime             @default(now())
+  External_application    External_application @relation(fields: [external_application_id], references: [id])
+  Mobility                Mobility             @relation(fields: [mobility_id], references: [id])
+
+  @@index([external_application_id])
+}
+
+model External_application_training {
+  id                         String               @id @default(dbgenerated("gen_random_uuid()"))
+  external_application_id    String
+  training_type_id           String
+  training_organization_name String?
+  updated_at                 DateTime             @default(now())
+  created_at                 DateTime             @default(now())
+  External_application       External_application @relation(fields: [external_application_id], references: [id])
+  Training_type              Training_type        @relation(fields: [training_type_id], references: [id])
+
+  @@index([external_application_id])
+}
+
+model Group {
+  id           String         @id @default(dbgenerated("gen_random_uuid()"))
+  name         String
+  description  String?
+  updated_at   DateTime       @default(now())
+  created_at   DateTime       @default(now())
+  Organization Organization[]
+}
+
+model Job {
+  id                              String                            @id @default(dbgenerated("gen_random_uuid()"))
+  title                           String                            @unique
+  description                     String?
+  updated_at                      DateTime                          @default(now())
+  created_at                      DateTime                          @default(now())
+  hierarchy_level                 Int
+  job_category_id                 String
+  embeddings                      Unsupported("vector")?
+  requires_company                Boolean                           @default(false)
+  compliance                      String?
+  grouped_embeddings              Unsupported("vector")?
+  industry_sectors                String?
+  main_responsibilities           String?
+  management_scope                String?
+  prerequisites                   String?
+  skills                          String?
+  specialization                  String?
+  title_synonyms                  String?
+  work_environment                String?
+  Experience                      Experience[]
+  External_application_experience External_application_experience[]
+  Job_category                    Job_category                      @relation(fields: [job_category_id], references: [id])
+  Offer                           Offer[]
+  Search_preference_to_job        Search_preference_to_job[]
+
+  @@index([job_category_id])
+}
+
+model Job_category {
+  id                                                                                              String                                @id @default(dbgenerated("gen_random_uuid()"))
+  title                                                                                           String                                @unique
+  description                                                                                     String?
+  updated_at                                                                                      DateTime                              @default(now())
+  created_at                                                                                      DateTime                              @default(now())
+  Company_to_job_category                                                                         Company_to_job_category[]
+  Job                                                                                             Job[]
+  Job_category_level_max_remuneration                                                             Job_category_level_max_remuneration[]
+  Job_category_to_job_category_Job_category_to_job_category_job_category_idToJob_category         Job_category_to_job_category[]        @relation("Job_category_to_job_category_job_category_idToJob_category")
+  Job_category_to_job_category_Job_category_to_job_category_related_job_category_idToJob_category Job_category_to_job_category[]        @relation("Job_category_to_job_category_related_job_category_idToJob_category")
+}
+
+model Job_category_level_max_remuneration {
+  id               String       @id @default(dbgenerated("gen_random_uuid()"))
+  job_category_id  String
+  hierarchy_level  Int
+  max_remuneration Float
+  updated_at       DateTime     @default(now())
+  created_at       DateTime     @default(now())
+  Job_category     Job_category @relation(fields: [job_category_id], references: [id])
+
+  @@unique([job_category_id, hierarchy_level])
+  @@index([hierarchy_level])
+  @@index([job_category_id])
+}
+
+model Job_category_to_job_category {
+  id                                                                              String       @id @default(dbgenerated("gen_random_uuid()"))
+  job_category_id                                                                 String
+  related_job_category_id                                                         String
+  updated_at                                                                      DateTime     @default(now())
+  created_at                                                                      DateTime     @default(now())
+  Job_category_Job_category_to_job_category_job_category_idToJob_category         Job_category @relation("Job_category_to_job_category_job_category_idToJob_category", fields: [job_category_id], references: [id])
+  Job_category_Job_category_to_job_category_related_job_category_idToJob_category Job_category @relation("Job_category_to_job_category_related_job_category_idToJob_category", fields: [related_job_category_id], references: [id])
+
+  @@unique([job_category_id, related_job_category_id])
+  @@index([job_category_id])
+  @@index([related_job_category_id])
+}
+
+model Like {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()"))
+  user_id            String
+  liker_type         Liker_types
+  candidate_id       String
+  offer_id           String
+  is_liked           Boolean?
+  updated_at         DateTime         @default(now())
+  created_at         DateTime         @default(now())
+  compatibility_rate Float?
+  progress_status    Progress_status?
+  Candidate          Candidate        @relation(fields: [candidate_id], references: [id])
+  Offer              Offer            @relation(fields: [offer_id], references: [id])
+  User               User             @relation(fields: [user_id], references: [id])
+
+  @@index([candidate_id])
+  @@index([offer_id])
+  @@index([user_id])
+}
+
+model Managed_offer {
+  id          String   @id @default(dbgenerated("gen_random_uuid()"))
+  offer_id    String   @unique
+  description String
+  updated_at  DateTime @default(now())
+  created_at  DateTime @default(now())
+  Offer       Offer    @relation(fields: [offer_id], references: [id])
+
+  @@index([offer_id])
+}
+
+model Message {
+  id                  String                 @id @default(dbgenerated("gen_random_uuid()"))
+  conversation_id     String
+  offer_id            String
+  status              Message_status
+  type                Message_type
+  created_at          DateTime               @default(now())
+  updated_at          DateTime               @default(now())
+  content             String
+  response_type       Message_response_type?
+  provider_message_id String?                @unique
+  category            Message_category       @default(STANDARD)
+  Conversation        Conversation           @relation(fields: [conversation_id], references: [id])
+  Offer               Offer                  @relation(fields: [offer_id], references: [id])
+  Missed_call_notice  Missed_call_notice?
+
+  @@index([conversation_id])
+  @@index([offer_id])
+  @@index([provider_message_id])
+}
+
+model Missed_call_notice {
+  id              String                    @id @default(dbgenerated("gen_random_uuid()"))
+  organization_id String
+  offer_id        String
+  candidate_id    String
+  status          Missed_call_notice_status @default(PENDING)
+  message_id      String?                   @unique
+  processed_at    DateTime?
+  updated_at      DateTime                  @default(now())
+  created_at      DateTime                  @default(now())
+  Candidate       Candidate                 @relation(fields: [candidate_id], references: [id])
+  Message         Message?                  @relation(fields: [message_id], references: [id], onDelete: Restrict)
+  Offer           Offer                     @relation(fields: [offer_id], references: [id])
+  Organization    Organization              @relation(fields: [organization_id], references: [id])
+
+  @@index([candidate_id])
+  @@index([offer_id])
+  @@index([organization_id])
+}
+
+model Mobility {
+  id                               String                             @id @default(dbgenerated("gen_random_uuid()"))
+  title                            String                             @unique
+  description                      String?
+  updated_at                       DateTime                           @default(now())
+  created_at                       DateTime                           @default(now())
+  embeddings                       Unsupported("vector")?
+  Candidate_to_mobility            Candidate_to_mobility[]
+  External_application_to_mobility External_application_to_mobility[]
+  Offer_to_mobility                Offer_to_mobility[]
+  Resume_to_mobility               Resume_to_mobility[]
+}
+
+model Notification {
+  id              String        @id @default(dbgenerated("gen_random_uuid()"))
+  user_id         String?
+  organization_id String?
+  recipient_email String?
+  subject         String
+  message         String
+  redirect_url    String?
+  updated_at      DateTime      @default(now())
+  created_at      DateTime      @default(now())
+  link_label      String?
+  offer_id        String?
+  Offer           Offer?        @relation(fields: [offer_id], references: [id], onDelete: Restrict)
+  Organization    Organization? @relation(fields: [organization_id], references: [id], onDelete: Restrict)
+  User            User?         @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+}
+
+model Observability_resume {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()"))
+  resume_id                String
+  updated_at               DateTime @default(now())
+  created_at               DateTime @default(now())
+  timings                  Json?
+  step_1_general_info      Json?
+  step_2_jobs              Json?
+  step_3_trainings         Json?
+  step_4_vector_matches    Json?
+  step_5_llm_raw           Json?
+  step_6_final_payload     Json?
+  step_7_upsert_normalized Json?
+  step_8_company_matching  Json?
+  step_9_job_corrections   Json?
+}
+
+model Offer {
+  id                                   String                              @id @default(dbgenerated("gen_random_uuid()"))
+  title                                String
+  status                               Offer_status
+  description                          String
+  start_date                           DateTime?
+  end_date                             DateTime?
+  updated_at                           DateTime                            @default(now())
+  created_at                           DateTime                            @default(now())
+  contract_type_id                     String
+  google_maps_place_id                 String
+  gross_salary                         Int?
+  organization_id                      String
+  work_rhythm_id                       String
+  google_maps_address                  String
+  job_id                               String
+  latitude                             Float
+  longitude                            Float
+  working_hours                        Int?
+  contract_type_importance_level       Importance_level
+  education_level_id                   String?
+  experience_required                  Int
+  experience_required_importance_level Importance_level
+  mobilities_importance_level          Importance_level
+  resume_required                      Boolean
+  last_compatibility_calculation       DateTime?
+  training_category_id                 String?
+  smartlink_expire_at                  DateTime?
+  smartlinked_at                       DateTime?
+  scored_timestamp                     DateTime?
+  version                              Int                                 @default(1)
+  postal_code                          String?
+  max_distance_km                      Int?
+  carrier_external_reference           String?
+  is_smartlink_demo                    Boolean?                            @default(false)
+  Ats_tool_to_organization_to_offer    Ats_tool_to_organization_to_offer[]
+  Candidate_to_offer                   Candidate_to_offer[]
+  Candidate_to_offer_match             Candidate_to_offer_match[]
+  Candidate_to_offer_smartlink         Candidate_to_offer_smartlink[]
+  Collaborator_to_offer                Collaborator_to_offer[]
+  External_application                 External_application[]
+  Like                                 Like[]
+  Managed_offer                        Managed_offer?
+  Message                              Message[]
+  Missed_call_notice                   Missed_call_notice[]
+  Notification                         Notification[]
+  Contract_type                        Contract_type                       @relation(fields: [contract_type_id], references: [id])
+  Education_level                      Education_level?                    @relation(fields: [education_level_id], references: [id], onDelete: Restrict)
+  Job                                  Job                                 @relation(fields: [job_id], references: [id])
+  Organization                         Organization                        @relation(fields: [organization_id], references: [id])
+  Training_category                    Training_category?                  @relation(fields: [training_category_id], references: [id], onDelete: Restrict)
+  Work_rhythm                          Work_rhythm                         @relation(fields: [work_rhythm_id], references: [id])
+  Offer_to_mobility                    Offer_to_mobility[]
+  Offer_to_skill                       Offer_to_skill[]
+  Picture_to_offer                     Picture_to_offer[]
+  Recruiter_to_offer                   Recruiter_to_offer[]
+  Resume                               Resume[]
+  Weekly_availability_to_offer         Weekly_availability_to_offer[]
+
+  @@index([carrier_external_reference])
+  @@index([contract_type_id])
+  @@index([organization_id])
+  @@index([work_rhythm_id])
+}
+
+model Offer_to_mobility {
+  id          String   @id @default(dbgenerated("gen_random_uuid()"))
+  offer_id    String
+  mobility_id String
+  updated_at  DateTime @default(now())
+  created_at  DateTime @default(now())
+  Mobility    Mobility @relation(fields: [mobility_id], references: [id])
+  Offer       Offer    @relation(fields: [offer_id], references: [id])
+
+  @@unique([offer_id, mobility_id])
+  @@index([mobility_id])
+  @@index([offer_id])
+}
+
+model Offer_to_skill {
+  id         String   @id @default(dbgenerated("gen_random_uuid()"))
+  offer_id   String
+  skill_id   String
+  updated_at DateTime @default(now())
+  created_at DateTime @default(now())
+  Offer      Offer    @relation(fields: [offer_id], references: [id])
+  Skill      Skill    @relation(fields: [skill_id], references: [id])
+
+  @@unique([offer_id, skill_id])
+  @@index([offer_id])
+  @@index([skill_id])
+}
+
+model Organization {
+  id                              String                     @id @default(dbgenerated("gen_random_uuid()"))
+  name                            String
+  logo                            String?
+  siret                           String?
+  head_office                     String?
+  legal_name                      String?
+  kbis                            String?
+  description                     String?
+  updated_at                      DateTime                   @default(now())
+  created_at                      DateTime                   @default(now())
+  xml_link                        String?
+  contact_email                   String?
+  anonymized_contact              Boolean?                   @default(false)
+  carrier_group_reference         String?                    @unique
+  carrier_name                    Carrier_name?
+  last_synced_at                  DateTime?
+  carrier_group_address_formatted String?
+  carrier_group_address_id        String?
+  carrier_group_latitude          Float?
+  carrier_group_longitude         Float?
+  group_id                        String?
+  indeed_diffusion                Boolean                    @default(true)
+  phone_number                    String?
+  is_super_admin                  Boolean                    @default(false)
+  Ats_tool_to_organization        Ats_tool_to_organization[]
+  Missed_call_notice              Missed_call_notice[]
+  Notification                    Notification[]
+  Offer                           Offer[]
+  Group                           Group?                     @relation(fields: [group_id], references: [id], onDelete: Restrict)
+  Organization_to_plan            Organization_to_plan[]
+  Recruiter                       Recruiter[]
+
+  @@index([carrier_group_reference])
+  @@index([group_id])
+}
+
+model Organization_to_plan {
+  id                       String       @id @default(dbgenerated("gen_random_uuid()"))
+  organization_id          String
+  plan_id                  String
+  started_at               DateTime
+  updated_at               DateTime     @default(now())
+  created_at               DateTime     @default(now())
+  smartlink_credit_balance Int
+  Organization             Organization @relation(fields: [organization_id], references: [id])
+  Plan                     Plan         @relation(fields: [plan_id], references: [id])
+}
+
+model Picture_to_offer {
+  id         String   @id @default(dbgenerated("gen_random_uuid()"))
+  offer_id   String
+  image_url  String
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now())
+  Offer      Offer    @relation(fields: [offer_id], references: [id])
+
+  @@index([offer_id])
+}
+
+model Places_api_log {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()"))
+  timestamp          DateTime @default(now())
+  called_where       String
+  used_for           String
+  notes              String?
+  via_which_function String
+}
+
+model Plan {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()"))
+  name                 String
+  updated_at           DateTime               @default(now())
+  created_at           DateTime               @default(now())
+  smartlink_limit      Int
+  Organization_to_plan Organization_to_plan[]
+}
+
+model Postal_code_zone_map {
+  id               String        @id @default(dbgenerated("gen_random_uuid()"))
+  postal_code      String        @unique
+  zone_category_id String
+  created_at       DateTime      @default(now())
+  updated_at       DateTime      @default(now())
+  Zone_category    Zone_category @relation(fields: [zone_category_id], references: [id])
+
+  @@index([zone_category_id])
+}
+
+model Recruiter {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()"))
+  user_id            String
+  cgu_pp_accepted    Boolean              @default(false)
+  company_position   String?
+  created_at         DateTime             @default(now())
+  updated_at         DateTime             @default(now())
+  is_admin           Boolean              @default(false)
+  organization_id    String
+  configured_at      DateTime?
+  Organization       Organization         @relation(fields: [organization_id], references: [id])
+  User               User                 @relation(fields: [user_id], references: [id])
+  Recruiter_to_offer Recruiter_to_offer[]
+
+  @@unique([user_id, organization_id])
+  @@index([organization_id])
+  @@index([user_id])
+}
+
+model Recruiter_to_offer {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()"))
+  offer_id              String
+  recruiter_id          String
+  notify_on_application Boolean   @default(true)
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @default(now())
+  Offer                 Offer     @relation(fields: [offer_id], references: [id], onDelete: Cascade)
+  Recruiter             Recruiter @relation(fields: [recruiter_id], references: [id], onDelete: Cascade)
+
+  @@unique([offer_id, recruiter_id])
+  @@index([offer_id])
+  @@index([recruiter_id])
+}
+
+model Resume {
+  id                             String                           @id @default(dbgenerated("gen_random_uuid()"))
+  bucket_path                    String                           @unique
+  updated_at                     DateTime                         @default(now())
+  created_at                     DateTime                         @default(now())
+  name                           String?
+  raw_text                       String?
+  source                         Resume_source?
+  address_id                     String?
+  email                          String?
+  first_name                     String?
+  last_name                      String?
+  phone_number                   String?
+  llm_state                      Llm_state?                       @default(waiting)
+  ocr_state                      Ocr_state?                       @default(waiting)
+  llm_state_changed_at           DateTime?                        @default(now())
+  ocr_state_changed_at           DateTime?                        @default(now())
+  informations_missing_status    Informations_missing_status?
+  address                        String?
+  latitude                       Float?
+  longitude                      Float?
+  llm_error_reason               Json?
+  ocr_error_reason               Json?
+  llm_cron_retries               Int?                             @default(0)
+  ocr_cron_retries               Int?                             @default(0)
+  target_offer_id                String?
+  upload_mode                    Upload_mode                      @default(VOLUME)
+  Candidate_to_resume            Candidate_to_resume[]
+  Candidate_to_resume_duplicates Candidate_to_resume_duplicates[]
+  Experience                     Experience[]
+  Offer                          Offer?                           @relation(fields: [target_offer_id], references: [id], onDelete: Restrict)
+  Resume_missing_informations    Resume_missing_informations[]
+  Resume_to_mobility             Resume_to_mobility[]
+  Training                       Training[]
+}
+
+model Resume_missing_informations {
+  id         String   @id @default(dbgenerated("gen_random_uuid()"))
+  resume_id  String
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now())
+  Resume     Resume   @relation(fields: [resume_id], references: [id])
+}
+
+model Resume_to_mobility {
+  id          String   @id @default(dbgenerated("gen_random_uuid()"))
+  resume_id   String
+  mobility_id String
+  updated_at  DateTime @default(now())
+  created_at  DateTime @default(now())
+  Mobility    Mobility @relation(fields: [mobility_id], references: [id])
+  Resume      Resume   @relation(fields: [resume_id], references: [id])
+
+  @@index([mobility_id])
+  @@index([resume_id])
+}
+
+model Search_preference {
+  id                                 String                               @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id                       String                               @unique
+  location_place_id                  String
+  scope                              Int
+  working_hours_min                  Int?
+  working_hours_max                  Int?
+  beginning_date                     DateTime
+  work_rhythm_id                     String
+  latitude                           Float
+  longitude                          Float
+  created_at                         DateTime                             @default(now())
+  updated_at                         DateTime                             @default(now())
+  Candidate                          Candidate                            @relation(fields: [candidate_id], references: [id])
+  Work_rhythm                        Work_rhythm                          @relation(fields: [work_rhythm_id], references: [id])
+  Search_preference_to_contract_type Search_preference_to_contract_type[]
+  Search_preference_to_job           Search_preference_to_job[]
+
+  @@index([candidate_id])
+  @@index([work_rhythm_id])
+}
+
+model Search_preference_to_contract_type {
+  id                   String            @id @default(dbgenerated("gen_random_uuid()"))
+  search_preference_id String
+  contract_type_id     String
+  created_at           DateTime          @default(now())
+  updated_at           DateTime          @default(now())
+  Contract_type        Contract_type     @relation(fields: [contract_type_id], references: [id])
+  Search_preference    Search_preference @relation(fields: [search_preference_id], references: [id])
+
+  @@unique([search_preference_id, contract_type_id])
+  @@index([contract_type_id])
+  @@index([search_preference_id])
+}
+
+model Search_preference_to_job {
+  id                   String            @id @default(dbgenerated("gen_random_uuid()"))
+  search_preference_id String
+  job_id               String
+  created_at           DateTime          @default(now())
+  updated_at           DateTime          @default(now())
+  Job                  Job               @relation(fields: [job_id], references: [id])
+  Search_preference    Search_preference @relation(fields: [search_preference_id], references: [id])
+
+  @@unique([search_preference_id, job_id])
+  @@index([job_id])
+  @@index([search_preference_id])
+}
+
+model Skill {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()"))
+  title              String               @unique
+  description        String?
+  updated_at         DateTime             @default(now())
+  created_at         DateTime             @default(now())
+  Candidate_to_skill Candidate_to_skill[]
+  Offer_to_skill     Offer_to_skill[]
+}
+
+model Smartlink_config {
+  id          String               @id @default(dbgenerated("gen_random_uuid()"))
+  key         Smartlink_config_key @unique
+  value       Int
+  description String?
+  created_at  DateTime             @default(now())
+  updated_at  DateTime             @default(now())
+
+  @@index([key])
+}
+
+model Training {
+  id                         String              @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id               String?
+  description                String?
+  order                      Int?
+  start_date                 DateTime?
+  end_date                   DateTime?
+  updated_at                 DateTime            @default(now())
+  created_at                 DateTime            @default(now())
+  location                   String?
+  training_organization_name String?
+  training_type_id           String?
+  candidate_to_offer_id      String?
+  resume_id                  String?
+  Candidate                  Candidate?          @relation(fields: [candidate_id], references: [id], onDelete: Restrict)
+  Candidate_to_offer         Candidate_to_offer? @relation(fields: [candidate_to_offer_id], references: [id], onDelete: Restrict)
+  Resume                     Resume?             @relation(fields: [resume_id], references: [id], onDelete: Restrict)
+  Training_type              Training_type?      @relation(fields: [training_type_id], references: [id], onDelete: Restrict)
+
+  @@index([candidate_id])
+  @@index([candidate_to_offer_id])
+  @@index([resume_id])
+  @@index([training_type_id])
+}
+
+model Training_category {
+  id            String          @id @default(dbgenerated("gen_random_uuid()"))
+  title         String          @unique
+  description   String?
+  updated_at    DateTime        @default(now())
+  created_at    DateTime        @default(now())
+  Offer         Offer[]
+  Training_type Training_type[]
+}
+
+model Training_type {
+  id                            String                          @id @default(dbgenerated("gen_random_uuid()"))
+  title                         String                          @unique
+  description                   String?
+  updated_at                    DateTime                        @default(now())
+  created_at                    DateTime                        @default(now())
+  education_level_id            String
+  training_category_id          String
+  embeddings                    Unsupported("vector")?
+  External_application_training External_application_training[]
+  Training                      Training[]
+  Education_level               Education_level                 @relation(fields: [education_level_id], references: [id])
+  Training_category             Training_category               @relation(fields: [training_category_id], references: [id])
+
+  @@index([education_level_id])
+  @@index([training_category_id])
+}
+
+model User {
+  id                     String         @id @default(dbgenerated("gen_random_uuid()"))
+  first_name             String?
+  last_name              String?
+  email                  String?        @unique
+  updated_at             DateTime       @default(now())
+  created_at             DateTime       @default(now())
+  password_configured_at DateTime?
+  Candidate              Candidate?
+  Like                   Like[]
+  Notification           Notification[]
+  Recruiter              Recruiter[]
+
+  @@index([email])
+}
+
+model Weekly_availability {
+  id                    String              @id @default(dbgenerated("gen_random_uuid()"))
+  candidate_id          String?
+  day_of_week           Int
+  is_active             Boolean
+  frequency             Frequencies?
+  early_morning         Boolean
+  morning               Boolean
+  afternoon             Boolean
+  evening               Boolean
+  updated_at            DateTime            @default(now())
+  created_at            DateTime            @default(now())
+  candidate_to_offer_id String?
+  Candidate             Candidate?          @relation(fields: [candidate_id], references: [id], onDelete: Restrict)
+  Candidate_to_offer    Candidate_to_offer? @relation(fields: [candidate_to_offer_id], references: [id], onDelete: Restrict)
+
+  @@index([candidate_id])
+  @@index([candidate_to_offer_id])
+}
+
+model Weekly_availability_to_offer {
+  id            String       @id @default(dbgenerated("gen_random_uuid()"))
+  offer_id      String
+  day_of_week   Int
+  is_active     Boolean
+  frequency     Frequencies?
+  early_morning Boolean
+  morning       Boolean
+  afternoon     Boolean
+  evening       Boolean
+  updated_at    DateTime     @default(now())
+  created_at    DateTime     @default(now())
+  Offer         Offer        @relation(fields: [offer_id], references: [id])
+
+  @@index([offer_id])
+  @@index([day_of_week, offer_id], map: "unique_offer_day")
+}
+
+model Work_rhythm {
+  id                String              @id @default(dbgenerated("gen_random_uuid()"))
+  title             String
+  description       String?
+  updated_at        DateTime            @default(now())
+  created_at        DateTime            @default(now())
+  is_partial        Boolean
+  Offer             Offer[]
+  Search_preference Search_preference[]
+}
+
+model Zone_category {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()"))
+  category_code        Zone_category_code     @unique
+  label                String
+  zone_1_km            Int
+  zone_2_km            Int
+  zone_3_km            Int
+  zone_4_km            Int
+  created_at           DateTime               @default(now())
+  updated_at           DateTime               @default(now())
+  Postal_code_zone_map Postal_code_zone_map[]
+
+  @@index([category_code])
+}
+
+model debounce_tasks {
+  entity_type          String
+  entity_id            String    @db.Uuid
+  task_name            String
+  scheduled_for        DateTime
+  last_seen_updated_at DateTime
+  created_at           DateTime  @default(now())
+  updated_at           DateTime  @default(now())
+  latest_epoch         BigInt
+  last_processed_at    DateTime?
+
+  @@id([entity_type, entity_id])
+  @@index([scheduled_for], map: "idx_debounce_tasks_scheduled_for")
+}
+
+enum Ats_provider_enum {
+  CEGID
+}
+
+enum Candidate_origin {
+  FRANCE_TRAVAIL
+  INDEED
+  INDEED_SPONSORSHIP
+  SMARTLINK
+  APP_MOBILE
+}
+
+enum Candidate_source {
+  INTERNAL
+  EXTERNAL
+  SMARTLINK
+}
+
+enum Carrier_name {
+  LECLERC
+  SUPERU
+  MOUSQUETAIRES
+}
+
+enum Collaborator {
+  COLLABORATOR_1
+  COLLABORATOR_2
+  COLLABORATOR_3
+  COLLABORATOR_4
+  COLLABORATOR_5
+  COLLABORATOR_6
+  COLLABORATOR_7
+  COLLABORATOR_8
+  COLLABORATOR_9
+  COLLABORATOR_10
+}
+
+enum Connection_type_enum {
+  API_KEY
+}
+
+enum Experience_level {
+  STRONG
+  AVERAGE_PLUS
+  AVERAGE_MINUS
+  FAIL
+}
+
+enum Frequencies {
+  always
+  sometimes
+}
+
+enum Gender {
+  male
+  female
+  other
+  undisclosed
+}
+
+enum Importance_level {
+  optional
+  important
+  required
+}
+
+enum Informations_missing_status {
+  WAITING
+  MISSING
+  COMPLETED
+}
+
+enum Liker_types {
+  recruiter
+  candidate
+}
+
+enum Llm_state {
+  waiting
+  processing
+  completed
+  failed
+}
+
+enum Match_level {
+  MATCH
+  MODERATE
+  WEAK
+  NONE
+  MATCH_BRIDGE
+  MODERATE_BRIDGE
+  WEAK_BRIDGE
+}
+
+enum Message_category {
+  STANDARD
+  MISSED_CALL_NOTICE
+}
+
+enum Message_response_type {
+  OUI
+  NON
+  STOP
+  PAS_COMPRIS
+}
+
+enum Message_status {
+  PENDING
+  SENT
+  DELIVERED
+  REJECTED
+}
+
+enum Message_type {
+  SENDING
+  RECEPTION
+}
+
+enum Missed_call_notice_status {
+  PENDING
+  DONE
+}
+
+enum Ocr_state {
+  waiting
+  processing
+  completed
+  failed
+}
+
+enum Offer_status {
+  published
+  draft
+}
+
+enum Operational_status {
+  EN_ATTENTE
+  SMS_ENVOYE_1
+  SMS_ENVOYE_2
+  REPONDEUR_1
+  A_RAPPELER
+  REPONDEUR_2
+  EN_ATTENTE_DU_CV
+}
+
+enum Progress_status {
+  RESPONDER
+  INTERVIEW_SCHEDULED
+  REJECTED
+  HIRED
+  PENDING_FEEDBACK
+  TO_FOLLOW_UP
+  SENT_ON_SITE
+  NO_SHOW
+}
+
+enum Resume_source {
+  candidate
+  france_travail
+  hello_work
+}
+
+enum Smartlink_config_key {
+  PIPE_TARGET
+  FINAL_TARGET
+  REMINDER_NUMBER
+  REMINDER_INTERVAL
+  EXPERIENCE_YEARS_TOLERANCE
+  POST_HIRE_DELAY
+  CANDIDATE_SMARTLINK_REQUIRED_COMPATIBILITY
+  MAX_DISTANCE_KM
+  OVERQUALIFICATION_EXPERIENCE_YEARS
+}
+
+enum Smartlink_status {
+  PENDING
+  IN_PROGRESS
+  YES
+  NO
+  NO_RESPONSE
+}
+
+enum Status_enum {
+  pending
+  accepted
+  rejected
+}
+
+enum Swipelink_validation {
+  PENDING
+  VALIDATED
+  REJECTED
+}
+
+enum Training_level {
+  STRONG
+  AVERAGE
+  FAIL
+}
+
+enum Upload_mode {
+  VOLUME
+  PRECISION
+}
+
+enum Zone_category_code {
+  A
+  B
+  C
+  D
+  E
 }

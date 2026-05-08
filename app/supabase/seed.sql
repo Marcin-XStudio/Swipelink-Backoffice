@@ -1,4 +1,0 @@
--- Local-dev seed — run with `pnpm db:seed`.
---
--- Add seed data + a deterministic dev login (auth.users + auth.identities
--- with a bcrypt password) once auth is wired and the schema stabilizes.

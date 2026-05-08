@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { env } from "@/env";
 
 const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
-const supabasePublishableKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const supabaseAnonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 function isStaticAsset(pathname: string) {
   return (
@@ -29,7 +29,7 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const supabase = createServerClient(supabaseUrl, supabasePublishableKey, {
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -59,7 +59,7 @@ export async function updateSession(request: NextRequest) {
 
   // Auth pages are not accessible when logged in
   if (pathname.startsWith("/auth")) {
-    return redirectTo(request, "/");
+    return redirectTo(request, "/admin");
   }
 
   return supabaseResponse;

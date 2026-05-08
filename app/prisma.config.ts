@@ -8,6 +8,10 @@ export default defineConfig({
     path: "src/prisma/migrations",
   },
   datasource: {
+    // Prisma 7's config takes a single `url`. We point it at `DATABASE_URL`
+    // because the Supabase session pooler (port 5432) works for both runtime
+    // and `db pull`. If you ever move runtime to the transaction pooler
+    // (port 6543), point `db:pull` at `DIRECT_DATABASE_URL` manually.
     url: env("DATABASE_URL"),
   },
 });
