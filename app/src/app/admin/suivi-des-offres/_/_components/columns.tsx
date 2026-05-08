@@ -3,6 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { formatDate } from "@/lib/data-table/format";
 import type { OfferRow } from "../_lib/suivi-des-offres.queries";
+import { SuiviDesOffresRowActions } from "./suivi-des-offres-row-actions";
 
 export const columns: ColumnDef<OfferRow>[] = [
   {
@@ -67,5 +68,11 @@ export const columns: ColumnDef<OfferRow>[] = [
     accessorKey: "created_at",
     header: "Créée le",
     cell: ({ row }) => formatDate(row.original.created_at),
+  },
+  {
+    id: "actions",
+    header: "",
+    enableSorting: false,
+    cell: ({ row }) => <SuiviDesOffresRowActions row={row.original} />,
   },
 ];

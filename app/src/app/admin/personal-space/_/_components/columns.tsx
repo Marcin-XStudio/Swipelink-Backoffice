@@ -3,6 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { formatDate } from "@/lib/data-table/format";
 import type { CollaboratorOfferRow } from "../_lib/personal-space.queries";
+import { PersonalSpaceRowActions } from "./personal-space-row-actions";
 
 export const columns: ColumnDef<CollaboratorOfferRow>[] = [
   {
@@ -61,5 +62,11 @@ export const columns: ColumnDef<CollaboratorOfferRow>[] = [
     accessorKey: "created_at",
     header: "Assigné le",
     cell: ({ row }) => formatDate(row.original.created_at),
+  },
+  {
+    id: "actions",
+    header: "",
+    enableSorting: false,
+    cell: ({ row }) => <PersonalSpaceRowActions row={row.original} />,
   },
 ];

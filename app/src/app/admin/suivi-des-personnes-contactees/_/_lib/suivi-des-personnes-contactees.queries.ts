@@ -4,7 +4,11 @@ import prisma from "@/clients/prisma";
 import { paginationFromState } from "@/lib/data-table/query-helpers";
 import type { ServerTableState } from "@/lib/data-table/types";
 
-export const FILTER_KEYS = ["operational_status", "smartlink_status"] as const;
+export const FILTER_KEYS = [
+  "operational_status",
+  "smartlink_status",
+  "offer_id",
+] as const;
 
 export type SmartlinkRow = {
   id: string;
@@ -71,6 +75,15 @@ function buildWhere(
         in: list as Prisma.EnumSmartlink_statusFilter["in"],
       },
     });
+  }
+
+  const offerId = state.columnFilters.offer_id;
+  if (offerId) {
+    if (Array.isArray(offerId)) {
+      conditions.push({ offer_id: { in: offerId } });
+    } else {
+      conditions.push({ offer_id: offerId });
+    }
   }
 
   return conditions.length === 0 ? {} : { AND: conditions };

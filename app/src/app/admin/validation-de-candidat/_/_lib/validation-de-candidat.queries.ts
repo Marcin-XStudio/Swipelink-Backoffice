@@ -3,6 +3,7 @@ import type { Prisma } from "@/prisma/generated/prisma/client";
 import prisma from "@/clients/prisma";
 import { paginationFromState } from "@/lib/data-table/query-helpers";
 import type { ServerTableState } from "@/lib/data-table/types";
+import { buildCvUrls } from "@/lib/business/cv-urls";
 
 export const FILTER_KEYS = ["swipelink_validation", "source"] as const;
 
@@ -18,6 +19,11 @@ export type CandidateToOfferRow = {
   expected_salary: number | null;
   compatibility_rate: number | null;
   created_at: Date;
+  /** Resume.bucket_path via Candidate.main_resume_id → Candidate_to_resume → Resume. */
+  bucket_path: string | null;
+  /** Pre-built public CV URLs (null when the candidate has no main resume). */
+  cv_view_url: string | null;
+  cv_download_url: string | null;
 };
 
 export type CandidateToOfferRows = {
@@ -117,7 +123,12 @@ export async function listCandidateToOffer(
         created_at: true,
         Offer: { select: { title: true, gross_salary: true } },
         Candidate: {
-          select: { User: { select: { first_name: true, last_name: true } } },
+          select: {
+            User: { select: { first_name: true, last_name: true } },
+            Candidate_to_resume_Candidate_main_resume_idToCandidate_to_resume: {
+              select: { Resume: { select: { bucket_path: true } } },
+            },
+          },
         },
       },
     }),
@@ -125,23 +136,34 @@ export async function listCandidateToOffer(
   ]);
 
   return {
-    rows: rows.map((row) => ({
-      id: row.id,
-      candidat:
-        [row.Candidate.User.first_name, row.Candidate.User.last_name]
-          .filter(Boolean)
-          .join(" ")
-          .trim() || null,
-      offre: row.Offer.title,
-      salaire: row.Offer.gross_salary,
-      swipelink_validation: row.swipelink_validation,
-      source: row.source,
-      is_liked: row.is_liked,
-      beginning_date: row.beginning_date,
-      expected_salary: row.expected_salary,
-      compatibility_rate: row.compatibility_rate,
-      created_at: row.created_at,
-    })),
+    rows: rows.map((row) => {
+      const bucketPath =
+        row.Candidate
+          .Candidate_to_resume_Candidate_main_resume_idToCandidate_to_resume
+          ?.Resume.bucket_path ?? null;
+      const urls = buildCvUrls(bucketPath);
+
+      return {
+        id: row.id,
+        candidat:
+          [row.Candidate.User.first_name, row.Candidate.User.last_name]
+            .filter(Boolean)
+            .join(" ")
+            .trim() || null,
+        offre: row.Offer.title,
+        salaire: row.Offer.gross_salary,
+        swipelink_validation: row.swipelink_validation,
+        source: row.source,
+        is_liked: row.is_liked,
+        beginning_date: row.beginning_date,
+        expected_salary: row.expected_salary,
+        compatibility_rate: row.compatibility_rate,
+        created_at: row.created_at,
+        bucket_path: bucketPath,
+        cv_view_url: urls?.view ?? null,
+        cv_download_url: urls?.download ?? null,
+      };
+    }),
     rowCount,
   };
 }

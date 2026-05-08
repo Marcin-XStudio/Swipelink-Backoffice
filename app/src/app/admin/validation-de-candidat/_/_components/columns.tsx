@@ -3,6 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { formatDate, formatNumber } from "@/lib/data-table/format";
 import type { CandidateToOfferRow } from "../_lib/validation-de-candidat.queries";
+import { ValidationDeCandidatRowActions } from "./validation-de-candidat-row-actions";
 
 export const columns: ColumnDef<CandidateToOfferRow>[] = [
   {
@@ -71,5 +72,13 @@ export const columns: ColumnDef<CandidateToOfferRow>[] = [
     accessorKey: "created_at",
     header: "Créé le",
     cell: ({ row }) => formatDate(row.original.created_at),
+  },
+  {
+    id: "actions",
+    header: "",
+    enableSorting: false,
+    cell: ({ row }) => (
+      <ValidationDeCandidatRowActions row={row.original} />
+    ),
   },
 ];
