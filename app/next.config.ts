@@ -8,6 +8,14 @@ const withBundleAnalyzer = bundleAnalyzer({
 const nextConfig: NextConfig = {
   reactStrictMode: false,
   reactCompiler: true,
+  // Prisma 7's generated client uses CommonJS `require()` for its runtime
+  // helpers; let Next.js leave them as external Node modules at build time
+  // instead of trying to bundle them with Turbopack.
+  serverExternalPackages: [
+    "@prisma/client",
+    "@prisma/adapter-pg",
+    "@prisma/client-runtime-utils",
+  ],
   // cacheComponents disabled: this is an always-authenticated admin tool, every
   // page reads cookies + live DB. The strict-Suspense rule mostly fights us here.
   // Re-enable later if we add cacheable public surfaces.
