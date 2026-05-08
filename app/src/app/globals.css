@@ -1,0 +1,139 @@
+/* Tailwind v4 import */
+@import "tailwindcss";
+
+/* Lock UA to light mode — prevents iOS Safari / Chrome / Samsung
+   from auto-darkening form controls, scrollbars, and the canvas
+   when the system is in dark mode. */
+:root {
+  color-scheme: only light;
+}
+
+/* iOS Safari auto-zooms into any focused form control whose computed
+   font-size is below 16px. Force a 16px floor on mobile so the browser
+   never triggers that zoom. Add `.allow-native-fs` to opt a control out. */
+@media (max-width: 767.98px) {
+  input:not(.allow-native-fs):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  textarea:not(.allow-native-fs),
+  select:not(.allow-native-fs),
+  [contenteditable="true"]:not(.allow-native-fs) {
+    font-size: 16px !important;
+  }
+}
+
+/* ============================================================
+   Swipelink Backoffice — Design tokens
+   Neutral baseline (shadcn new-york / neutral). Tweak as the
+   forestadmin port progresses and the design system stabilizes.
+   ============================================================ */
+
+/* Tailwind theme tokens → generate utilities like bg-*, text-*, md: */
+@theme {
+  /* Breakpoints (for md:, lg:, etc.) */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
+  /* Semantic colors — wired to CSS vars below */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive: var(--destructive);
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Concrete CSS-var values (shadcn new-york / neutral palette) */
+:root {
+  --radius: 0.625rem;
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+
+  --destructive: oklch(0.577 0.245 27.325);
+
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+}
+
+/* ============================================================
+   Typography tokens (.typo-*)
+   Use these exclusively for type styling — never hand-roll
+   font sizes / weights in components. Extend this set as the
+   design system gets ported from forestadmin.
+   ============================================================ */
+@layer components {
+  .typo-h1 {
+    @apply text-3xl font-semibold tracking-tight leading-tight;
+  }
+
+  .typo-h2 {
+    @apply text-2xl font-semibold tracking-tight leading-tight;
+  }
+
+  .typo-h3 {
+    @apply text-xl font-semibold tracking-tight leading-snug;
+  }
+
+  .typo-body {
+    @apply text-base leading-normal;
+  }
+
+  .typo-body-sm {
+    @apply text-sm leading-normal;
+  }
+
+  .typo-caption {
+    @apply text-xs leading-tight text-muted-foreground;
+  }
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}

@@ -1,0 +1,17 @@
+.DS_Store
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# OS
+*.swp
+*.log
+
+# Local env / secrets at the repo root (the app's own .env files are gitignored
+# inside `app/`)
+.env
+.env.local
+.env.*.local

@@ -1,0 +1,5 @@
+-- Supabase auth triggers — applied automatically by `pnpm migrate` and
+-- `pnpm supabase:start`. These live outside Prisma migrations because
+-- Prisma's shadow DB cannot see the `auth` schema.
+--
+-- Add triggers as auth flows are ported from forestadmin.

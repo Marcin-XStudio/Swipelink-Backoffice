@@ -1,0 +1,14 @@
+// Swipelink Backoffice — Prisma schema
+//
+// Models will be added incrementally as features are ported from
+// the forestadmin backoffice. Keep this file as the single source
+// of truth for the database; never edit generated client files.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated/prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}

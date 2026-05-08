@@ -1,0 +1,9 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "Prisma.prisma",
+    "bradlc.vscode-tailwindcss",
+    "Gruntfuggly.todo-tree"
+  ],
+  "unwantedRecommendations": []
+}
