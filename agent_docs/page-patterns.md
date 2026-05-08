@@ -220,6 +220,120 @@ useEffect(() => {
 
 **Also:** Use `searchParamsRef` instead of `searchParams` in the effect body — otherwise adding `searchParams` to deps creates an infinite loop.
 
+## List-view primitive (`<DataTable />`)
+
+The backbone of every workspace list page. TanStack-Table-backed, server-driven (pagination + sort + filters all live in URL search params). Lives at `src/components/ui-custom/data-table/` with helpers in `src/lib/data-table/`.
+
+### URL contract
+
+| Param | Meaning | Default |
+|---|---|---|
+| `?page=N` | 1-indexed page number | `1` |
+| `?size=N` | Rows per page (1–200) | `20` |
+| `?sort=col1:asc,col2:desc` | Multi-column sort, in the listed order | `none` |
+| `?q=...` | Free-text search (debounced 350ms client-side, mapped to a `where` by the caller) | `""` |
+| `?<column>=value[,value2]` | Column filter, keyed by column id; multi-value uses comma | `none` |
+
+Default values are deleted from the URL by `applyTableStatePatch` so URLs stay tidy.
+
+### Page shape
+
+The server page is the single source of truth for state. It parses URL → state, fetches data, and hands both to a client `<DataTable />`.
+
+```tsx
+// app/admin/<workspace>/page.tsx
+import { DataTable } from "@/components/ui-custom/data-table/data-table";
+import { DataTablePagination } from "@/components/ui-custom/data-table/data-table-pagination";
+import { DataTableToolbar } from "@/components/ui-custom/data-table/data-table-toolbar";
+import { parseServerTableState } from "@/lib/data-table/url-state";
+import { paginationFromState } from "@/lib/data-table/query-helpers";
+import { columns } from "./_/_components/columns";
+import { ThingTableClient } from "./_/_components/thing-table-client";
+import prisma from "@/clients/prisma";
+
+const FILTER_KEYS = ["status"] as const;
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const state = parseServerTableState(sp, FILTER_KEYS);
+  const pageArgs = paginationFromState(state);
+
+  const where = buildWhere(state); // workspace-specific
+  const [rows, rowCount] = await Promise.all([
+    prisma.thing.findMany({ ...pageArgs, where }),
+    prisma.thing.count({ where }),
+  ]);
+
+  return <ThingTableClient initialState={state} rows={rows} rowCount={rowCount} />;
+}
+```
+
+```tsx
+// app/admin/<workspace>/_/_components/thing-table-client.tsx
+"use client";
+
+import { DataTable } from "@/components/ui-custom/data-table/data-table";
+import { DataTableToolbar } from "@/components/ui-custom/data-table/data-table-toolbar";
+import { DataTablePagination } from "@/components/ui-custom/data-table/data-table-pagination";
+import { useServerTable } from "@/lib/data-table/use-server-table";
+import { columns } from "./columns";
+
+export function ThingTableClient({ initialState, rows, rowCount }: Props) {
+  const { isPending, searchInput, setSearchInput, pushState, resetAll } =
+    useServerTable(initialState);
+
+  const hasActive =
+    initialState.globalFilter !== "" ||
+    initialState.sorting.length > 0 ||
+    Object.keys(initialState.columnFilters).length > 0;
+
+  return (
+    <DataTable
+      data={rows}
+      columns={columns}
+      rowCount={rowCount}
+      state={initialState}
+      onStateChange={pushState}
+      isPending={isPending}
+      toolbar={
+        <DataTableToolbar
+          searchValue={searchInput}
+          onSearchChange={setSearchInput}
+          onReset={resetAll}
+          hasActiveFilters={hasActive}
+        />
+      }
+      pagination={
+        <DataTablePagination
+          state={initialState}
+          rowCount={rowCount}
+          onStateChange={pushState}
+        />
+      }
+    />
+  );
+}
+```
+
+### Rules
+
+- **Server parses, client interacts.** The page passes `state` (parsed from the URL) to the client; user interactions call `pushState({ ... })` which replaces the URL. Next re-renders the page server-side with the new state.
+- **Global search is debounced 350ms client-side**, then written to `?q=`. `useServerTable` owns the input value and the timer.
+- **Column filters are workspace-specific.** The `<DataTable />` doesn't know which Prisma column each filter maps to — the page's `buildWhere(state)` does. Pass the relevant filter key list (`FILTER_KEYS`) into `parseServerTableState` so unrelated URL params are ignored.
+- **Resetting page on filter/sort/size changes is automatic** — `useServerTable.pushState` resets `pageIndex` to 0 unless the patch explicitly sets `pageIndex`.
+- **`isPending`** from `useTransition` toggles a low-opacity overlay so the user sees the table is refetching without a flash of empty state.
+- **Row actions** use `<DataTableRowActions />` — list of `RowActionItem`s, each either a `Link` (`href`) or a server-action callback (`onSelect`). Destructive actions get `destructive: true`; confirmable ones supply a `confirm` block. The component owns the `AlertDialog` state.
+
+### When NOT to use `<DataTable />`
+
+- For aggregated dashboard tiles (counts, KPIs) — those are not paginated lists.
+- For tree/expansion structures with non-tabular layouts — build a bespoke component.
+- For mobile-first card lists — TanStack Table assumes a row/column shape.
+
 ## Dashboard Pattern (Filtered Aggregation View)
 
 Reference shape for an investigative aggregation view — every widget reflects the **same active filter slice**:
